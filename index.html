@@ -490,17 +490,34 @@ onAuthStateChanged(auth, async u => {
   } catch(e){ console.error(e); await signOut(auth); }
 });
 
-function entrarSistema(){
+async function carregarColecaoInicial(nome, k, posProcessar) {
+  try {
+    const snap = await getDocs(col(nome));
+    cache[k] = snap.docs.map(d => ({ ...d.data(), id: d.id }));
+    if (posProcessar) posProcessar();
+    carregando[k] = false;
+    erroSync[k] = false;
+    renderAtiva();
+  } catch (e) {
+    console.error(`Erro na carga inicial de ${nome}:`, e);
+  }
+}
+
+function entrarSistema() {
   mostrar("app");
   $("btn-tab-equipes").style.display = perfil.superAdmin ? "inline-block" : "none";
   $("cabecalho-subtitulo").textContent = `Equipe: ${perfil.nome || perfil.usuario}`;
   carregando = { pac: true, vis: true, cat: true };
   erroSync = { pac: false, vis: false, cat: false };
 
+  const pos = {
+    vis: () => cache.vis.forEach(v => { v.status ||= "criado"; v.itens ||= []; }),
+    cat: () => cache.cat.sort((a, b) => (a.nome || "").localeCompare(b.nome || "", "pt-BR"))
+  };
+
   const ouvir = (nome, k) => unsubs.push(onSnapshot(col(nome), snap => {
     cache[k] = snap.docs.map(d => ({ ...d.data(), id: d.id }));
-    if(k === "vis") cache.vis.forEach(v => { v.status ||= "criado"; v.itens ||= []; });
-    if(k === "cat") cache.cat.sort((a,b) => (a.nome || "").localeCompare(b.nome || "", "pt-BR"));
+    pos[k]?.();
     carregando[k] = false;
     erroSync[k] = false;
     renderAtiva();
@@ -515,6 +532,11 @@ function entrarSistema(){
   ouvir("pacientes", "pac");
   ouvir("visitas", "vis");
   ouvir("catalogo", "cat");
+
+  carregarColecaoInicial("pacientes", "pac");
+  carregarColecaoInicial("visitas", "vis", pos.vis);
+  carregarColecaoInicial("catalogo", "cat", pos.cat);
+
   renderAtiva();
 }
 
