@@ -5,8 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="tema.css">
-
-<title>Sistema OmniLab</title>
+<title>SIRIUS</title>
 <style>
   .destaques{ display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin-top:16px; }
   .destaque{ background:#e8f4fa; border-left:3px solid #1478a8; border-radius:6px; padding:10px 12px; }
@@ -25,8 +24,8 @@
 <!-- ===== LOGIN ===== -->
 <div id="tela-login">
   <div class="caixa-login">
-    <h2>OmniLab</h2>
-    <p>Sistema de gestão para laboratórios parceiros</p>
+    <h2>SIRIUS</h2>
+    <p>Sistema Integrado de Registros, Insumos e Unidades de Saúde</p>
     <div class="alternador-login">
       <button type="button" class="tipo-login ativo" id="btn-tipo-equipe" data-act="tipo-login" data-id="equipe">Equipe</button>
       <button type="button" class="tipo-login" id="btn-tipo-paciente" data-act="tipo-login" data-id="paciente">Paciente</button>
@@ -50,7 +49,7 @@
 <div id="app-conteudo" style="display:none;">
 <header>
   <div>
-    <h1 id="cabecalho-nome">OmniLab</h1>
+    <h1 id="cabecalho-nome">SIRIUS</h1>
     <p id="cabecalho-subtitulo"></p>
   </div>
   <nav class="tabs">
@@ -314,7 +313,7 @@
 <!-- ===== PORTAL DO PACIENTE ===== -->
 <div id="portal-paciente" style="display:none;">
   <header>
-    <div><h1>OmniLab</h1><p id="portal-paciente-nome"></p></div>
+    <div><h1>SIRIUS</h1><p id="portal-paciente-nome"></p></div>
     <button id="btn-sair-portal" data-act="sair">Sair</button>
   </header>
   <div class="container">
@@ -326,14 +325,14 @@
 </div>
 
 <footer class="rodape">
-  <p><b>OmniLab</b> · Sistema de gestão para laboratórios parceiros · Codó – MA</p>
+  <p><b>SIRIUS</b> · Sistema Integrado de Registros, Insumos e Unidades de Saúde · Codó – MA</p>
   <p>Desenvolvido por Iann Gustavo Borges Guimarães</p>
   <p>
     <a href="mailto:ianngustavo903@gmail.com">ianngustavo903@gmail.com</a> ·
     <a href="https://wa.me/5599999538077" target="_blank" rel="noopener">WhatsApp (99) 99953-8077</a>
   </p>
   <p>Os dados dos pacientes são de responsabilidade de cada laboratório.</p>
-  <p>© 2026 OmniLab. Todos os direitos reservados.</p>
+  <p>© 2026 SIRIUS. Todos os direitos reservados.</p>
 </footer>
 
 <script type="module">
@@ -361,10 +360,10 @@ const secAuth = getAuth(initializeApp(firebaseConfig, "sec"));
 /* ================= CONFIG ================= */
 const CONFIG = {
   inicio: {
-    nomeLaboratorio: "OmniLab",
-    slogan: "Um sistema para todos os laboratórios",
+    nomeLaboratorio: "SIRIUS",
+    slogan: "Registros, insumos e saúde em um só sistema",
     apresentacao: [
-      "A OmniLab é um sistema online que ajuda laboratórios a organizar o dia a dia: cadastro de pacientes, exames, resultados e controle financeiro, tudo em um só lugar.",
+      "O SIRIUS (Sistema Integrado de Registros, Insumos e Unidades de Saúde) é um sistema online que ajuda laboratórios a organizar o dia a dia: cadastro de pacientes, exames, resultados e controle financeiro, tudo em um só lugar.",
       "O paciente também tem o seu espaço: com o código de acesso do recibo, ele consulta o resultado de casa, pelo portal ou pelo QR code."
     ],
     destaques: [
@@ -376,10 +375,10 @@ const CONFIG = {
   portalUrl: "https://mri001.github.io/OmniLab/",
   sobreNos: {
     paragrafos: [
-      "A OmniLab nasceu em Codó, no Maranhão, de um pedido simples: organizar pacientes, exames e resultados de um laboratório da cidade.",
+      "O SIRIUS nasceu em Codó, no Maranhão, de um pedido simples: organizar pacientes, exames e resultados de um laboratório da cidade.",
       "Com o tempo o sistema cresceu: catálogo de exames, lançamento de resultados, recibos com QR code, relatório financeiro e um portal para o paciente.",
-      "<b>\"Omni\" significa \"todos\"</b>: um sistema que todos os laboratórios possam usar, cada um com seu espaço, seus pacientes e seus dados separados dos demais.",
-      "A OmniLab está sempre em evolução. Sugestões e críticas são muito bem-vindas."
+      "<b>SIRIUS</b> é a sigla de Sistema Integrado de Registros, Insumos e Unidades de Saúde: um sistema para reunir, em um só lugar, o dia a dia de quem cuida da saúde, cada um com seu espaço, seus pacientes e seus dados separados dos demais.",
+      "O SIRIUS está sempre em evolução. Sugestões e críticas são muito bem-vindas."
     ],
     assinatura: "Iann Gustavo Borges Guimarães · Desenvolvedor e fundador"
   }
@@ -435,6 +434,8 @@ const infoExame = it => cache.cat.find(c => c.id === it.exameId) || cache.cat.fi
 const nomeEquipe = () => (perfil && (perfil.nome || perfil.tenantNome)) || CONFIG.inicio.nomeLaboratorio;
 
 /* ================= AUTENTICAÇÃO ================= */
+/* ATENÇÃO: os domínios abaixo são identificadores internos do login (Firebase).
+   NÃO altere, ou as contas já criadas deixam de funcionar. */
 const emailDe = (u, dominio) => u.includes("@") ? u : `${u.toLowerCase()}@${dominio}`;
 
 function mostrar(qual){
@@ -784,7 +785,7 @@ function blocoAcesso(cred){
 function emitirReciboCadastro(id){
   const v = visita(id), p = pac(v.paciente_id) || {};
   abrirJanelaImpressao(`Recibo de cadastro - ${p.nome || ""}`, `
-    <h2>OmniLab</h2><p>${esc(nomeEquipe())}</p><hr>${blocoCabecalho(p, v)}
+    <h2>SIRIUS</h2><p>${esc(nomeEquipe())}</p><hr>${blocoCabecalho(p, v)}
     <table><thead><tr><th>Exame</th><th>Preço</th></tr></thead><tbody>
     ${v.itens.map(i => `<tr><td>${esc(i.nome)}</td><td>${fmt(i.precoCent)}</td></tr>`).join("")}</tbody></table>
     <p style="margin-top:14px;"><b>Valor total:</b> ${fmt(v.valorCent)}</p><hr>
@@ -795,7 +796,7 @@ function emitirReciboCadastro(id){
 function emitirReciboResultado(id){
   const v = visita(id), p = pac(v.paciente_id) || {};
   abrirJanelaImpressao(`Resultado de exames - ${p.nome || ""}`, `
-    <h2>OmniLab</h2><p>${esc(nomeEquipe())} · Resultado de Exames</p><hr>${blocoCabecalho(p, v)}
+    <h2>SIRIUS</h2><p>${esc(nomeEquipe())} · Resultado de Exames</p><hr>${blocoCabecalho(p, v)}
     <table><thead><tr><th>Exame</th><th>Resultado</th><th>Unidade</th><th>Valor de referência</th><th>Material</th><th>Método</th></tr></thead><tbody>
     ${v.itens.map(i => { const c = infoExame(i); return `<tr><td>${esc(i.nome)}</td><td class="resultado-destaque">${esc(i.resultado || "Pendente")}</td><td>${esc(c.unidade || "-")}</td><td>${esc(c.referencia || "-")}</td><td>${esc(c.material || "-")}</td><td>${esc(c.metodo || "-")}</td></tr>`; }).join("")}
     </tbody></table><hr>${blocoAcesso(null)}
@@ -1063,7 +1064,6 @@ $("agrupar-por").addEventListener("change", renderizarFinanceiro);
 new MutationObserver(() => document.querySelectorAll("button.icone[title]:not([aria-label])").forEach(b => b.setAttribute("aria-label", b.title)))
   .observe(document.body, { childList: true, subtree: true });
 document.querySelectorAll(".modal").forEach(m => { m.setAttribute("role", "dialog"); m.setAttribute("aria-modal", "true"); });
-</script>
 </script>
 <script src="tema.js" defer></script>
 </body>
