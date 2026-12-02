@@ -354,7 +354,6 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
-// App secundário: cria contas sem deslogar quem está operando o sistema
 const secAuth = getAuth(initializeApp(firebaseConfig, "sec"));
 
 /* ================= CONFIG ================= */
@@ -399,6 +398,18 @@ const msgHtml = (tipo, t) => `<div class="msg ${tipo}">${esc(t)}</div>`;
 const rotulosStatus = { criado:"Criado", pendente:"Pendente", concluido:"Concluído" };
 const mesesAbrev = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
 
+function estadoColecao(container, chaves, textoCarregando, textoVazio){
+  if(chaves.some(k => erroSync[k])){
+    container.innerHTML = msgHtml("aviso", "Não foi possível carregar os dados do banco. Verifique sua conexão e permissões.");
+    return true;
+  }
+  if(chaves.some(k => carregando[k])){
+    container.innerHTML = msgHtml("info", textoCarregando);
+    return true;
+  }
+  return false;
+}
+
 function cpfValido(c){
   if(c.length !== 11 || /^(\d)\1+$/.test(c)) return false;
   for(let t = 9; t < 11; t++){
@@ -421,8 +432,10 @@ async function tentar(fn, ok){
 /* ================= ESTADO ================= */
 let perfil = null, tenantId = null;
 let cache = { pac: [], vis: [], cat: [] };
+let carregando = { pac: false, vis: false, cat: false };
+let erroSync = { pac: false, vis: false, cat: false };
 let unsubs = [];
-let credsRecentes = {};      // credenciais geradas nesta sessão (só em memória, nunca gravadas)
+let credsRecentes = {};
 let visitaEditando = null;
 let salvando = false;
 
@@ -434,8 +447,6 @@ const infoExame = it => cache.cat.find(c => c.id === it.exameId) || cache.cat.fi
 const nomeEquipe = () => (perfil && (perfil.nome || perfil.tenantNome)) || CONFIG.inicio.nomeLaboratorio;
 
 /* ================= AUTENTICAÇÃO ================= */
-/* ATENÇÃO: os domínios abaixo são identificadores internos do login (Firebase).
-   NÃO altere, ou as contas já criadas deixam de funcionar. */
 const emailDe = (u, dominio) => u.includes("@") ? u : `${u.toLowerCase()}@${dominio}`;
 
 function mostrar(qual){
@@ -467,6 +478,8 @@ async function login(tipo){
 onAuthStateChanged(auth, async u => {
   unsubs.forEach(f => f()); unsubs = [];
   cache = { pac: [], vis: [], cat: [] };
+  carregando = { pac: false, vis: false, cat: false };
+  erroSync = { pac: false, vis: false, cat: false };
   if(!u){ perfil = null; tenantId = null; mostrar("login"); return; }
   try {
     const s = await getDoc(doc(db, "users", u.uid));
@@ -481,13 +494,27 @@ function entrarSistema(){
   mostrar("app");
   $("btn-tab-equipes").style.display = perfil.superAdmin ? "inline-block" : "none";
   $("cabecalho-subtitulo").textContent = `Equipe: ${perfil.nome || perfil.usuario}`;
+  carregando = { pac: true, vis: true, cat: true };
+  erroSync = { pac: false, vis: false, cat: false };
+
   const ouvir = (nome, k) => unsubs.push(onSnapshot(col(nome), snap => {
     cache[k] = snap.docs.map(d => ({ ...d.data(), id: d.id }));
     if(k === "vis") cache.vis.forEach(v => { v.status ||= "criado"; v.itens ||= []; });
-    if(k === "cat") cache.cat.sort((a,b) => a.nome.localeCompare(b.nome, "pt-BR"));
+    if(k === "cat") cache.cat.sort((a,b) => (a.nome || "").localeCompare(b.nome || "", "pt-BR"));
+    carregando[k] = false;
+    erroSync[k] = false;
     renderAtiva();
-  }, e => { console.error(e); toast("Erro ao sincronizar dados."); }));
-  ouvir("pacientes", "pac"); ouvir("visitas", "vis"); ouvir("catalogo", "cat");
+  }, e => {
+    console.error(e);
+    carregando[k] = false;
+    erroSync[k] = true;
+    renderAtiva();
+    toast("Erro ao sincronizar dados.");
+  }));
+
+  ouvir("pacientes", "pac");
+  ouvir("visitas", "vis");
+  ouvir("catalogo", "cat");
   renderAtiva();
 }
 
@@ -496,7 +523,7 @@ async function sair(){
   ["login-usuario","login-senha","login-paciente-usuario","login-paciente-senha"].forEach(i => $(i).value = "");
 }
 
-/* ================= CRIAÇÃO DE CONTAS (via app secundário) ================= */
+/* ================= CRIAÇÃO DE CONTAS ================= */
 async function criarContaAuth(email, senha){
   const c = await createUserWithEmailAndPassword(secAuth, email, senha);
   await signOut(secAuth);
@@ -552,6 +579,7 @@ function renderizarInicio(){
   $("inicio-slogan").textContent = c.slogan;
   $("inicio-sobre").innerHTML = c.apresentacao.map(p => `<p>${esc(p)}</p>`).join("");
   $("inicio-destaques").innerHTML = c.destaques.map(d => `<div class="destaque"><b>${esc(d.titulo)}</b><span>${esc(d.texto)}</span></div>`).join("");
+  if(estadoColecao($("lista-precos"), ["cat"], "Carregando tabela de exames...")) return;
   $("lista-precos").innerHTML = cache.cat.map(e => `<div class="linha-exame"><span><b>${esc(e.nome)}</b></span><span>${fmt(e.precoCent)}</span></div>`).join("")
     || msgHtml("info", "Nenhum exame cadastrado ainda.");
 }
@@ -609,10 +637,12 @@ function abrirListaPacientes(){
   abrir("modal-lista-pacientes-overlay");
 }
 function renderizarListaSelecao(){
+  const cont = $("lista-selecao-pacientes");
+  if(estadoColecao(cont, ["pac"], "Carregando pacientes...")) return;
   const t = norm($("busca-lista-pacientes").value);
   let lista = [...cache.pac].sort((a,b) => (a.nome||"").localeCompare(b.nome||"", "pt-BR"));
   if(t) lista = lista.filter(p => norm(p.nome).includes(t) || norm(p.cpf).includes(t));
-  $("lista-selecao-pacientes").innerHTML = lista.length ? lista.map(p => `
+  cont.innerHTML = lista.length ? lista.map(p => `
     <div class="linha-exame" style="cursor:pointer;" data-act="sel-paciente" data-id="${esc(p.id)}">
       <span><b>${esc(p.nome || "(sem nome)")}</b> <span class="badge-id">ID #${idCurto(p.id)}</span></span>
       <span>${esc(p.cpf || "-")}</span>
@@ -724,10 +754,11 @@ async function novoAcessoPaciente(vid){
 
 function renderizarListaPacientes(){
   const c = $("lista-pacientes");
+  if(estadoColecao(c, ["pac", "vis"], "Carregando pacientes e atendimentos...")) return;
   const t = norm($("busca-pacientes").value);
   let f = filtrarPorPeriodo(cache.vis, "pacientes");
   if(t) f = f.filter(v => { const p = pac(v.paciente_id) || {}; return norm(p.nome).includes(t) || norm(p.cpf).includes(t) || norm(p.telefone).includes(t); });
-  f.sort((a,b) => b.data_realizacao.localeCompare(a.data_realizacao));
+  f.sort((a,b) => (b.data_realizacao || "").localeCompare(a.data_realizacao || ""));
   if(!f.length){ c.innerHTML = msgHtml("info", "Nenhum paciente encontrado."); return; }
   c.innerHTML = f.map(v => {
     const p = pac(v.paciente_id) || {}, b = v.status === "concluido", id = esc(v.id);
@@ -844,10 +875,12 @@ async function salvarResultados(){
   if(await tentar(() => setDoc(dref("visitas", id), { ...v, itens }), "Resultados salvos!")) fechar("modal-resultado-overlay");
 }
 function renderizarResultados(){
-  const c = $("lista-resultados"), t = norm($("busca-resultados").value);
+  const c = $("lista-resultados");
+  if(estadoColecao(c, ["pac", "vis"], "Carregando resultados dos exames...")) return;
+  const t = norm($("busca-resultados").value);
   let f = filtrarPorPeriodo(cache.vis, "resultados");
   if(t) f = f.filter(v => { const p = pac(v.paciente_id) || {}; return norm(p.nome).includes(t) || norm(p.cpf).includes(t); });
-  f.sort((a,b) => b.data_realizacao.localeCompare(a.data_realizacao));
+  f.sort((a,b) => (b.data_realizacao || "").localeCompare(a.data_realizacao || ""));
   if(!f.length){ c.innerHTML = msgHtml("info", "Nenhum atendimento encontrado."); return; }
   c.innerHTML = f.map(v => {
     const p = pac(v.paciente_id) || {}, pend = v.itens.filter(i => !i.resultado).length;
@@ -892,9 +925,11 @@ async function excluirExame(id){
   await tentar(() => deleteDoc(dref("catalogo", id)), "Exame excluído do catálogo!");
 }
 function renderizarCatalogo(){
+  const cont = $("lista-catalogo");
+  if(estadoColecao(cont, ["cat"], "Carregando catálogo de exames...")) return;
   const t = norm($("busca-exames").value);
   const f = t ? cache.cat.filter(e => norm(e.nome).includes(t)) : cache.cat;
-  $("lista-catalogo").innerHTML = f.length ? f.map(e => {
+  cont.innerHTML = f.length ? f.map(e => {
     const det = [e.unidade && `Unidade: ${e.unidade}`, e.referencia && `Referência: ${e.referencia}`, e.material && `Material: ${e.material}`, e.metodo && `Método: ${e.metodo}`].filter(Boolean).join(" · ");
     return `<div class="exame-card"><div><div class="exame-nome">${esc(e.nome)}</div>
       <div class="exame-detalhe">${det ? esc(det) : "Unidade, referência, material e método ainda não preenchidos."}</div></div>
@@ -926,7 +961,9 @@ function agrupar(visitas, tipo){
   return Object.entries(g).sort((a,b) => a[1].o - b[1].o);
 }
 function renderizarFinanceiro(){
-  const c = $("financeiro-conteudo"), f = filtrarPorPeriodo(cache.vis, "financeiro");
+  const c = $("financeiro-conteudo");
+  if(estadoColecao(c, ["vis"], "Carregando relatório financeiro...")) return;
+  const f = filtrarPorPeriodo(cache.vis, "financeiro");
   if(!f.length){ c.innerHTML = msgHtml("info", "Nenhum atendimento encontrado para o período selecionado."); return; }
   const conc = f.filter(v => v.status === "concluido"), aberto = f.filter(v => v.status !== "concluido");
   const soma = l => l.reduce((s, v) => s + (v.valorCent || 0), 0);
@@ -948,6 +985,7 @@ function renderizarFinanceiro(){
 async function renderizarEquipes(){
   if(!perfil?.superAdmin) return;
   const c = $("lista-equipes");
+  c.innerHTML = msgHtml("info", "Carregando equipes...");
   try {
     const snap = await getDocs(query(collection(db, "users"), where("role", "==", "gestor")));
     const g = snap.docs.map(d => ({ docId: d.id, ...d.data() }));
@@ -967,7 +1005,7 @@ async function salvarEquipe(){
   if(senha.length < 8) return void (msg.innerHTML = msgHtml("aviso", "A senha precisa ter pelo menos 8 caracteres."));
   try {
     const uid = await criarContaAuth(`${usuario}@omnilab.app`, senha);
-    const novoTenant = doc(collection(db, "users")).id;   // id único: nunca colide entre equipes
+    const novoTenant = doc(collection(db, "users")).id;
     await setDoc(doc(db, "users", uid), { role:"gestor", usuario, nome, tenantId: novoTenant, superAdmin: false, criadoEm: new Date().toISOString() });
     toast("Equipe criada com sucesso!");
     fechar("modal-equipe-overlay");
@@ -996,6 +1034,8 @@ async function excluirEquipe(docId, tid){
 /* ================= PORTAL DO PACIENTE ================= */
 async function entrarPortal(){
   mostrar("portal");
+  const lista = $("portal-lista-visitas");
+  lista.innerHTML = msgHtml("info", "Carregando seus resultados...");
   const ps = await getDoc(dref("pacientes", perfil.pacienteId));
   if(!ps.exists()){ await signOut(auth); return; }
   const p = { ...ps.data(), id: ps.id };
@@ -1004,10 +1044,10 @@ async function entrarPortal(){
     getDocs(col("catalogo"))
   ]);
   cache.pac = [p];
-  cache.vis = vs.docs.map(d => ({ ...d.data(), id: d.id })).sort((a,b) => b.data_realizacao.localeCompare(a.data_realizacao));
+  cache.vis = vs.docs.map(d => ({ ...d.data(), id: d.id })).sort((a,b) => (b.data_realizacao || "").localeCompare(a.data_realizacao || ""));
   cache.cat = cs.docs.map(d => ({ ...d.data(), id: d.id }));
   $("portal-paciente-nome").textContent = `${p.nome} · ID #${idCurto(p.id)}`;
-  $("portal-lista-visitas").innerHTML = cache.vis.length ? cache.vis.map(v => `
+  lista.innerHTML = cache.vis.length ? cache.vis.map(v => `
     <div class="visita-card">
       <div class="exame-nome">Realizado em ${fdata(v.data_realizacao)} <span class="badge status-concluido">Concluído</span></div>
       <table class="tabela-resultados"><thead><tr><th>Exame</th><th>Resultado</th><th>Unidade</th><th>Referência</th></tr></thead><tbody>
@@ -1060,7 +1100,6 @@ document.addEventListener("keydown", e => {
   .forEach(([ctx, fn]) => $(`filtro-periodo-${ctx}`).addEventListener("change", () => { alternarPersonalizado(ctx); fn(); }));
 $("agrupar-por").addEventListener("change", renderizarFinanceiro);
 
-// acessibilidade: botões só com ícone ganham aria-label a partir do title
 new MutationObserver(() => document.querySelectorAll("button.icone[title]:not([aria-label])").forEach(b => b.setAttribute("aria-label", b.title)))
   .observe(document.body, { childList: true, subtree: true });
 document.querySelectorAll(".modal").forEach(m => { m.setAttribute("role", "dialog"); m.setAttribute("aria-modal", "true"); });

@@ -10,7 +10,7 @@ body{ font-family:'Manrope',Arial,Helvetica,sans-serif; background:#f4f9fc;
   background-image: radial-gradient(60rem 30rem at 100% -10%, #dff0f8 0%, transparent 60%),
                     radial-gradient(50rem 28rem at -10% 110%, #e5f6ec 0%, transparent 60%); }
 
-/* ---------- CABEÇALHO FIXO ---------- */
+/*  CABEÇALHO */
 header{ position:sticky; top:0; z-index:40; display:flex; flex-wrap:wrap; align-items:center;
   justify-content:space-between; gap:10px 20px; padding:12px 28px; text-align:left;
   background:rgba(255,255,255,.88); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
@@ -27,7 +27,7 @@ nav.tabs button.ativa{ background:linear-gradient(135deg,var(--azul),var(--azul-
   padding:7px 16px; font-weight:700; transition:background .2s, color .2s; }
 #btn-sair:hover,#btn-sair-portal:hover{ background:var(--azul-escuro); color:#fff; }
 
-/* ---------- HERO (Início) ---------- */
+/* HERO (Início) */
 .hero{ position:relative; overflow:hidden; display:grid; grid-template-columns:1.25fr .75fr; align-items:center;
   gap:12px; min-height:340px; padding:42px 46px; margin-bottom:22px; border-radius:26px; color:#fff; text-align:left;
   background:
@@ -41,7 +41,7 @@ nav.tabs button.ativa{ background:linear-gradient(135deg,var(--azul),var(--azul-
 .hero h2{ font-size:clamp(1.7rem,4vw,2.5rem); line-height:1.12; font-weight:800; letter-spacing:-.5px; }
 .hero p{ max-width:46ch; line-height:1.6; color:#dcf0f8; font-size:.98rem; }
 .hero .botoes{ display:flex; flex-wrap:wrap; gap:10px; }
-.hero button.acao{ background:#fff; color:var(--azul-escuro); box-shadow:0 8px 20px rgba(0,0,0,.2); }
+.hero button.acao{ background:#ffffff; color:var(--azul-escuro); box-shadow:0 8px 20px rgba(0,0,0,.2); }
 .hero button.secundario{ background:transparent; color:#fff; border-color:rgba(255,255,255,.55); }
 .hero button.secundario:hover{ background:rgba(255,255,255,.14); color:#fff; border-color:#fff; }
 .ilus{ position:relative; z-index:2; width:100%; max-width:260px; justify-self:center;
