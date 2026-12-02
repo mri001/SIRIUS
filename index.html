@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="tema.css">
+
 <title>Sistema OmniLab</title>
 <style>
   .destaques{ display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin-top:16px; }
@@ -1062,5 +1064,8 @@ new MutationObserver(() => document.querySelectorAll("button.icone[title]:not([a
   .observe(document.body, { childList: true, subtree: true });
 document.querySelectorAll(".modal").forEach(m => { m.setAttribute("role", "dialog"); m.setAttribute("aria-modal", "true"); });
 </script>
+</script>
+<script src="tema.js" defer></script>
 </body>
+
 </html>
